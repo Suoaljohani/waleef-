@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+/* ─────────────── مساحة تفهمك — design tokens ───────────────
+   Matte, warm, muted. Proportions ≈ 50% cream/beige · 20% plum · 15% rose · 10% pink · 5% taupe. */
+@theme {
+  --color-plum: #6d405b;
+  --color-plum-deep: #4a2a3d;
+  --color-ink: #2b1622;
+  --color-ink-soft: #5b4652;
+  --color-rose: #c77f91;
+  --color-rose-deep: #a9667a;
+  --color-pink: #e6aeb8;
+  --color-taupe: #a88c78;
+  --color-beige: #ead9d5;
+  --color-cream: #f3e8d9;
+  --color-cream-light: #f8f1e7;
+  --color-line: #dcc9c2;
+
+  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+
+  --radius-soft: 1.25rem;
+  --radius-xl2: 1.75rem;
+
+  --shadow-soft: 0 1px 2px rgb(74 42 61 / 0.05), 0 8px 24px -12px rgb(74 42 61 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(74 42 61 / 0.06), 0 18px 40px -20px rgb(74 42 61 / 0.28);
+
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade: fade 0.6s ease both;
+  --animate-breathe: breathe 8s ease-in-out infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+html {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+}
+body {
+  font-family: var(--font-sans);
+  background: var(--color-cream);
+  line-height: 1.75;
+  font-feature-settings: "kern", "liga", "calt";
+}
+
+/* Matte paper grain — very subtle, adds warmth without gradients. */
+.paper {
+  background-color: var(--color-cream);
+  background-image: radial-gradient(rgb(109 64 91 / 0.035) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--color-plum);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+::selection {
+  background: var(--color-pink);
+  color: var(--color-ink);
+}
+
+/* Latin fragments inside Arabic text keep their own direction. */
+bdi, .ltr { unicode-bidi: isolate; }
+.ltr { direction: ltr; }
+
+.typing span {
+  display: inline-block;
+  width: 6px; height: 6px; border-radius: 999px;
+  background: var(--color-plum);
+  animation: dot 1.2s infinite ease-in-out;
+}
+.typing span:nth-child(2) { animation-delay: 0.15s; }
+.typing span:nth-child(3) { animation-delay: 0.3s; }
+
+.prose-ar p { margin: 0 0 0.9em; }
+.prose-ar h2 { font-size: 1.3rem; font-weight: 600; color: var(--color-plum); margin: 1.6em 0 0.6em; }
+.prose-ar h3 { font-size: 1.1rem; font-weight: 600; margin: 1.3em 0 0.5em; }
+.prose-ar ul { list-style: disc; padding-inline-start: 1.4em; margin: 0 0 1em; }
+.prose-ar ol { list-style: decimal; padding-inline-start: 1.4em; margin: 0 0 1em; }
+.prose-ar li { margin: 0.25em 0; }
+.prose-ar strong { font-weight: 600; color: var(--color-plum-deep); }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
