@@ -8,7 +8,7 @@ import type { PageText } from "./chunk";
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 /** Extract text page-by-page. PDFs keep real page numbers; text files use "\f" or "--- page N ---" markers. */
-export async function extractPages(file: File): Promise<{ pages: PageText[]; storedPath: string }> {
+export async function extractPages(file: File): Promise<{ pages: PageText[]; storedPath: string | null }> {
   if (file.size > MAX_UPLOAD_BYTES) throw new Error("الملف أكبر من ٢٠ ميجابايت");
   const buf = Buffer.from(await file.arrayBuffer());
   const name = file.name.toLowerCase();
@@ -31,10 +31,19 @@ export async function extractPages(file: File): Promise<{ pages: PageText[]; sto
   pages = pages.filter((p) => p.text.length > 0);
   if (pages.length === 0) throw new Error("ما تم استخراج أي نص. قد يكون الملف صوراً ممسوحة ويحتاج OCR قبل الرفع.");
 
-  await fs.mkdir(config.uploadDir, { recursive: true });
-  const ext = name.endsWith(".pdf") ? ".pdf" : name.endsWith(".md") ? ".md" : ".txt";
-  const storedPath = path.join(config.uploadDir, crypto.randomUUID() + ext);
-  await fs.writeFile(storedPath, buf, { mode: 0o600 });
+  // The extracted, reviewed text lives in the database; the original file is optional.
+  // Serverless hosts (Vercel) have a read-only filesystem, so we skip it there.
+  let storedPath: string | null = null;
+  if (!process.env.VERCEL) {
+    try {
+      await fs.mkdir(config.uploadDir, { recursive: true });
+      const ext = name.endsWith(".pdf") ? ".pdf" : name.endsWith(".md") ? ".md" : ".txt";
+      storedPath = path.join(config.uploadDir, crypto.randomUUID() + ext);
+      await fs.writeFile(storedPath, buf, { mode: 0o600 });
+    } catch {
+      storedPath = null;
+    }
+  }
   return { pages, storedPath };
 }
 

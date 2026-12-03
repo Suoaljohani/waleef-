@@ -27,7 +27,8 @@ export const config = {
     model: str("EMBEDDINGS_MODEL"),
   },
   db: {
-    url: str("DATABASE_URL"),
+    // DATABASE_URL, or the variable Vercel's Neon/Supabase integrations create.
+    url: str("DATABASE_URL") || str("POSTGRES_URL"),
     pgliteDir: str("PGLITE_DIR", "./.data/pglite"),
   },
   uploadDir: str("UPLOAD_DIR", "./.data/uploads"),

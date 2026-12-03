@@ -35,20 +35,42 @@ export function __resetDbForTests() {
 }
 
 async function init(): Promise<Db> {
+  if (!config.db.url && process.env.VERCEL) {
+    throw new Error("DATABASE_URL is not set. Serverless hosts need a real Postgres database (see README → Deployment).");
+  }
   const db = config.db.url ? await initPostgres(config.db.url) : await initPglite();
-  if (db.kind === "pglite") await runMigrations(db); // production migrations run via `npm run db:migrate`
+  if (db.kind === "pglite") await runMigrations(db);
+  // Production: apply pending migrations on first connect (idempotent, serialised by an
+  // advisory lock), so a fresh database works without a manual step. Set AUTO_MIGRATE=0 to opt out.
+  else if (process.env.AUTO_MIGRATE !== "0") await runMigrationsLocked(db);
   return db;
+}
+
+/** Drop provider-specific query params (e.g. Supabase's `supa=`, `pgbouncer=`) that Postgres would reject; TLS is set below. */
+export function cleanDbUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    for (const k of [...u.searchParams.keys()]) if (k !== "options") u.searchParams.delete(k);
+    return u.toString();
+  } catch {
+    return raw;
+  }
 }
 
 async function initPostgres(url: string): Promise<Db> {
   const { default: postgres } = await import("postgres");
-  const sql = postgres(url, {
-    max: 10,
+  const sql = postgres(cleanDbUrl(url), {
+    max: process.env.VERCEL ? 3 : 10,
     idle_timeout: 30,
     connect_timeout: 10,
     prepare: false, // compatible with Supabase transaction pooler
+    onnotice: () => {},
     ssl: /localhost|127\.0\.0\.1/.test(url) ? false : "require",
-    types: { bigint: postgres.BigInt },
+    types: {
+      bigint: postgres.BigInt,
+      // Callers pass JSON as text (works the same on PGlite); don't double-encode it into a jsonb string.
+      json: { to: 114, from: [114, 3802], serialize: (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x)), parse: (x: string) => JSON.parse(x) },
+    },
   });
   const run = (s: typeof sql) =>
     async <T,>(text: string, params: unknown[] = []) =>
@@ -97,3 +119,17 @@ export async function runMigrations(db: Db) {
   }
 }
 
+
+async function runMigrationsLocked(db: Db) {
+  const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).sort();
+  await db.tx(async (q) => {
+    await q(`select pg_advisory_xact_lock(727274161)`);
+    await q(`create table if not exists schema_migrations (version text primary key, applied_at timestamptz not null default now())`);
+    const done = new Set((await q<{ version: string }>(`select version from schema_migrations`)).map((r) => r.version));
+    for (const f of files) {
+      if (done.has(f)) continue;
+      await q(fs.readFileSync(path.join(MIGRATIONS_DIR, f), "utf8"));
+      await q(`insert into schema_migrations (version) values ($1) on conflict do nothing`, [f]);
+    }
+  });
+}

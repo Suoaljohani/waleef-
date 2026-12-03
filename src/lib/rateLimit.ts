@@ -1,22 +1,32 @@
-/**
- * Fixed-window rate limiter (in-process). For multi-instance deployments,
- * replace the Map with a shared store (e.g. Redis / Postgres) — interface stays the same.
- */
-const buckets = new Map<string, { count: number; reset: number }>();
+import "server-only";
+import { getDb } from "@/lib/store/db";
+import { hashKey } from "@/lib/crypto";
 
-export function rateLimit(key: string, limit: number, windowMs = 60_000): { ok: boolean; retryAfter: number } {
-  const now = Date.now();
-  const b = buckets.get(key);
-  if (!b || b.reset <= now) {
-    buckets.set(key, { count: 1, reset: now + windowMs });
-    if (buckets.size > 50_000) for (const [k, v] of buckets) if (v.reset <= now) buckets.delete(k);
+/**
+ * Fixed-window rate limiter backed by Postgres, so it holds across serverless
+ * instances. Keys are stored only as HMACs. Fails open on a database error:
+ * a limiter outage should not take the service down.
+ */
+export async function rateLimit(key: string, limit: number, windowMs = 60_000): Promise<{ ok: boolean; retryAfter: number }> {
+  try {
+    const db = await getDb();
+    const [row] = await db.query<{ count: number; retry: number }>(
+      `insert into rate_limits (key, count, reset_at)
+         values ($1, 1, now() + ($2 || ' milliseconds')::interval)
+       on conflict (key) do update set
+         count    = case when rate_limits.reset_at <= now() then 1 else rate_limits.count + 1 end,
+         reset_at = case when rate_limits.reset_at <= now() then excluded.reset_at else rate_limits.reset_at end
+       returning count, ceil(extract(epoch from (reset_at - now())))::int as retry`,
+      [hashKey(key), String(windowMs)],
+    );
+    if (Number(row.count) > limit) return { ok: false, retryAfter: Math.max(1, Number(row.retry)) };
+    return { ok: true, retryAfter: 0 };
+  } catch {
     return { ok: true, retryAfter: 0 };
   }
-  b.count++;
-  if (b.count > limit) return { ok: false, retryAfter: Math.ceil((b.reset - now) / 1000) };
-  return { ok: true, retryAfter: 0 };
 }
 
-export function __resetRateLimits() {
-  buckets.clear();
+export async function __resetRateLimits() {
+  const db = await getDb();
+  await db.query(`delete from rate_limits`);
 }

@@ -19,14 +19,14 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
 export async function POST(req: Request) {
   if (!(await sameOrigin())) return json(403, { error: "forbidden" });
 
-  const ipLimit = rateLimit("ip:" + (await clientKey()), config.rateLimit.ipPerMin);
+  const ipLimit = await rateLimit("ip:" + (await clientKey()), config.rateLimit.ipPerMin);
   if (!ipLimit.ok) return json(429, { error: "rate_limited", message: "رسائل كثيرة بوقت قصير. خذ لحظة وجرّب مرة ثانية." }, { "Retry-After": String(ipLimit.retryAfter) });
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json(400, { error: "invalid", message: "الرسالة لازم تكون بين حرف و٢٠٠٠ حرف." });
 
   const session = await ensureSession();
-  const sLimit = rateLimit("s:" + session.id, config.rateLimit.sessionPerMin);
+  const sLimit = await rateLimit("s:" + session.id, config.rateLimit.sessionPerMin);
   if (!sLimit.ok) return json(429, { error: "rate_limited", message: "خلنا نهدي الإيقاع شوي، جرّب بعد لحظات." }, { "Retry-After": String(sLimit.retryAfter) });
 
   const system = await getSettings("system");

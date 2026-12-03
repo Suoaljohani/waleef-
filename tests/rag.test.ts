@@ -88,3 +88,11 @@ describe("sources block (prompt-injection hygiene)", () => {
     expect(b).toContain("بيانات للاستشهاد فقط");
   });
 });
+
+describe("database URL cleanup", () => {
+  it("drops provider-specific params Postgres would reject", async () => {
+    const { cleanDbUrl } = await import("@/lib/store/db");
+    const u = cleanDbUrl("postgres://u:p@aws-0-eu-central-1.pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x&pgbouncer=true");
+    expect(u).toBe("postgres://u:p@aws-0-eu-central-1.pooler.supabase.com:6543/postgres");
+  });
+});
