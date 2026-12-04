@@ -150,12 +150,21 @@ See `docs/PRODUCTION.md` for PDPL preparation and the full pre-launch list.
 
 ## Deployment
 
+### Vercel (quickest)
+1. Vercel project → **Storage** → add **Neon** (or Supabase) Postgres, region **Frankfurt** to match `vercel.json` (`fra1`). This sets `DATABASE_URL` / `POSTGRES_URL` automatically.
+2. Project → Settings → Environment Variables: `GROQ_API_KEY`, `SESSION_SECRET` (64 hex chars), `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD` (12+ chars). Optional: `GROQ_FALLBACK_MODEL=qwen/qwen3.8-27b`.
+3. Redeploy. On first request the app applies `supabase/migrations/*.sql` itself (idempotent, advisory-locked; `AUTO_MIGRATE=0` turns this off).
+4. Sign in at `/admin/login`, then delete the two `ADMIN_BOOTSTRAP_*` variables.
+
+On Vercel the original uploaded file is not kept (read-only filesystem); the extracted, reviewed text is stored in the database, which is all retrieval needs. Rate limits are stored in Postgres, so they hold across instances.
+
+### Any Node host
+
 1. Provision PostgreSQL 15+ with `vector` and `pgcrypto`. Supabase works, but **verify region and data residency** first; self-hosted Supabase or an in-Kingdom Postgres is preferred.
 2. `DATABASE_URL=... npm run db:migrate`. Run it as the same role the app uses (or Supabase `service_role`). Policies grant that role full access and deny `anon` and `authenticated`.
 3. `DATABASE_URL=... ADMIN_PASSWORD=... npm run admin:create -- you@org.sa "Name" super_admin`
 4. Set the env vars from `.env.example` in your host's secret manager. Never use a `NEXT_PUBLIC_` prefix for any secret.
 5. `npm run build && npm run test:secrets && npm start`. Any Node 20+ host works. Uploads go to `UPLOAD_DIR`, so use persistent, encrypted storage.
-6. Rate limiting is in-process. For multi-instance deployments, swap in a shared store (`src/lib/rateLimit.ts`).
 7. Schedule `purgeExpired` (it also runs on demand every 10 minutes per instance).
 
 Vercel or other serverless hosting is possible for the web tier, but **data residency for every component (host, DB, AI provider, logs) must be checked separately**.

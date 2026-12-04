@@ -25,7 +25,7 @@ const fail = (error: string): ActionState => ({ error });
 
 export async function loginAction(_: ActionState, form: FormData): Promise<ActionState> {
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0] ?? "local";
-  if (!rateLimit("admin-login:" + hashKey(ip), 8, 15 * 60_000).ok) return fail("محاولات كثيرة. حاول بعد ١٥ دقيقة.");
+  if (!(await rateLimit("admin-login:" + hashKey(ip), 8, 15 * 60_000)).ok) return fail("محاولات كثيرة. حاول بعد ١٥ دقيقة.");
   const email = str(form, "email");
   const password = String(form.get("password") ?? "");
   if (!email || !password) return fail("أدخل البريد وكلمة المرور.");

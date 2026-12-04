@@ -138,5 +138,6 @@ export async function purgeExpired(force = false): Promise<number> {
     `delete from anonymous_sessions where expires_at <= now() or ended_at is not null returning id`,
   );
   await db.query(`delete from admin_sessions where expires_at <= now()`);
+  await db.query(`delete from rate_limits where reset_at <= now()`);
   return rows.length;
 }

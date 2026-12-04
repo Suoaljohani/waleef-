@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "postgres", "unpdf"],
+  // Migrations are read at runtime (auto-migrate on first connect), so ship them with every function.
+  outputFileTracingIncludes: { "/**": ["./supabase/migrations/*.sql"] },
   experimental: { serverActions: { bodySizeLimit: "25mb" }, agentUpgrade: false } as NextConfig["experimental"],
   agentRules: false,
   async headers() {

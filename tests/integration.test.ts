@@ -236,3 +236,20 @@ describe("admin RBAC & passwords", () => {
     expect(verifyPassword("wrong", h)).toBe(false);
   });
 });
+
+describe("shared rate limiter (Postgres)", () => {
+  it("blocks after the limit, stores only hashed keys, and resets after the window", async () => {
+    const { rateLimit } = await import("@/lib/rateLimit");
+    const key = "ip:198.51.100.7";
+    expect((await rateLimit(key, 2, 60_000)).ok).toBe(true);
+    expect((await rateLimit(key, 2, 60_000)).ok).toBe(true);
+    const blocked = await rateLimit(key, 2, 60_000);
+    expect(blocked.ok).toBe(false);
+    expect(blocked.retryAfter).toBeGreaterThan(0);
+    const db = await getDb();
+    const rows = await db.query<{ key: string }>(`select key from rate_limits`);
+    expect(rows.some((r) => r.key.includes("198.51"))).toBe(false);
+    await db.query(`update rate_limits set reset_at = now() - interval '1 second'`);
+    expect((await rateLimit(key, 2, 60_000)).ok).toBe(true);
+  });
+});

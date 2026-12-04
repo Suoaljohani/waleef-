@@ -16,7 +16,7 @@ const Body = z.object({
 /** Feedback is a rating + category only. No free text, so no personal data can leak in. */
 export async function POST(req: Request) {
   if (!(await sameOrigin())) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  if (!rateLimit("fb:" + (await clientKey()), 10).ok) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await rateLimit("fb:" + (await clientKey()), 10)).ok) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const session = await currentSession();
